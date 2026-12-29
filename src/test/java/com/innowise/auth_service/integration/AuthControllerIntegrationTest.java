@@ -10,6 +10,8 @@ import com.innowise.auth_service.dto.TokenRequest;
 import com.innowise.auth_service.dto.TokenResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -51,6 +53,21 @@ class AuthControllerIntegrationTest {
     @BeforeEach
     void cleanUp() {
         jdbcTemplate.execute("DELETE FROM user_credentials WHERE role <> 'ADMIN'");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/actuator/health/liveness", "/actuator/health/readiness"})
+    void healthProbe_shouldReturn200WithoutToken(String path) throws Exception {
+        mockMvc.perform(get(path))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/actuator/health", "/actuator/info", "/actuator/health/liveness/extra"})
+    void otherActuatorPaths_shouldRequireAuthentication(String path) throws Exception {
+        mockMvc.perform(get(path))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
